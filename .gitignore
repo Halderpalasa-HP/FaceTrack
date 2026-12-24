@@ -1,0 +1,27 @@
+# Environnements Python
+.venv/
+venv/
+env/
+face/
+
+# Enregistrements et captures locales
+recordings/
+captures/
+*.mp4
+*.png
+*.jpg
+
+# Bytecode et caches Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.ipynb_checkpoints/
+
+# Outils et IDE
+.aider*
+.kiro/
+.idea/
+.vscode/
+*.log

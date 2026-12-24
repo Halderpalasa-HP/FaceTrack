@@ -1,0 +1,48 @@
+# Configuration globale FaceTrack.
+# Toutes les valeurs ci-dessous ont des défauts dans le code ;
+# ce fichier permet de les surcharger sans modifier le code source.
+
+video:
+  # Redimensionnement (optionnel). [largeur, hauteur]
+  # target_size: [1280, 720]
+  # Limite de FPS pour économiser le CPU (optionnel).
+  # fps_limit: 20
+  # Enregistrement vidéo activé au lancement (désactivable via --no-record).
+  record: true
+
+face:
+  max_num_faces: 1
+  refine_landmarks: false
+  min_detection_confidence: 0.5
+  min_tracking_confidence: 0.5
+  mask:
+    # Couleur du masque facial (BGR bleu pastel par défaut).
+    color: [80, 160, 255]
+    # Opacité du recouvrement coloré (0 = invisible, 1 = opaque).
+    opacity: 0.35
+    # Taille du noyau de floutage des bords du masque (impair).
+    blur_ksize: 15
+
+hand:
+  max_num_hands: 2
+  min_detection_confidence: 0.5
+  min_tracking_confidence: 0.5
+  finger:
+    # Un doigt (hors pouce) est "ouvert" si distance tip-MCP >
+    # open_ratio * taille de la paume (poignet -> MCP majeur).
+    open_ratio: 0.55
+    # Pouce déclaré ouvert si l'angle pointe vs paume dépasse ce seuil (degrés).
+    thumb_angle_deg: 70.0
+  tracker:
+    # Nombre de frames conservées pour le lissage de la position.
+    smoothing_window: 5
+    # Vitesse (px/frame) au-delà de laquelle la main est "en mouvement".
+    move_threshold: 5.0
+
+effects:
+  # Effets ludiques (désactivés : jugés trop enfantins).
+  confetti: false
+  costume: false
+  flames: false
+  rainbow: false
+  reactions: false

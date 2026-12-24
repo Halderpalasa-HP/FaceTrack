@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FaceTrack — Rapport technique</title>
+<style>
+  :root {
+    --bg1: #0f172a; --bg2: #1e293b; --card: #1e293b;
+    --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --ok: #4ade80; --warn: #facc15; --code: #0b1220;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: linear-gradient(160deg, var(--bg1), var(--bg2));
+    color: var(--text); font: 15px/1.6 "Segoe UI", system-ui, sans-serif;
+  }
+  header {
+    padding: 42px 24px 30px; text-align: center;
+    border-bottom: 1px solid #334155;
+    background: radial-gradient(800px 200px at 50% -40px, #1d4ed833, transparent);
+  }
+  header h1 { margin: 0; font-size: 2rem; letter-spacing: .5px; }
+  header p  { color: var(--muted); margin: 8px 0 0; }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 28px 24px 80px; }
+  h2 {
+    margin: 48px 0 16px; font-size: 1.45rem; color: var(--accent);
+    border-bottom: 2px solid #334155; padding-bottom: 8px;
+  }
+  h3 { color: #f1f5f9; margin: 26px 0 10px; font-size: 1.1rem; }
+  p { color: var(--text); }
+  small { color: var(--muted); }
+  a { color: var(--accent); }
+  .card {
+    background: var(--card); border: 1px solid #334155; border-radius: 12px;
+    padding: 18px 20px; margin: 14px 0;
+  }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: .92rem; }
+  th, td {
+    text-align: left; padding: 9px 12px; border: 1px solid #334155; vertical-align: top;
+  }
+  th { background: #0f172a; color: var(--accent); }
+  tr:nth-child(even) td { background: #1e293b; }
+  code {
+    background: var(--code); border: 1px solid #334155; border-radius: 6px;
+    padding: 2px 7px; font: 12.5px "Cascadia Code", Consolas, monospace; color: #fbbf24;
+  }
+  pre {
+    background: var(--code); border: 1px solid #334155; border-radius: 10px;
+    padding: 16px 18px; overflow-x: auto;
+    font: 13px/1.6 "Cascadia Code", Consolas, monospace; color: #e2e8f0;
+  }
+  pre code { background: none; border: none; padding: 0; color: inherit; }
+  .k { color: #38bdf8; } .s { color: #4ade80; } .c { color: #64748b; font-style: italic; }
+  .tag { display: inline-block; background: #0ea5e91f; color: #7dd3fc; border-radius: 20px;
+         padding: 3px 12px; margin: 0 6px 6px 0; border: 1px solid #0ea5e933; font-size: .82rem; }
+  .pill { display: inline-block; background: #4ade801f; color: var(--ok); border-radius: 20px;
+          padding: 2px 10px; margin-left: 8px; font-size: .75rem; border: 1px solid #4ade8033; }
+  .pill-off { display: inline-block; background: #facc151f; color: var(--warn); border-radius: 20px;
+          padding: 2px 10px; margin-left: 8px; font-size: .75rem; border: 1px solid #facc1533; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .flow { list-style: none; counter-reset: step; padding: 0; }
+  .flow li {
+    counter-increment: step; position: relative; padding: 10px 0 10px 58px;
+    border-bottom: 1px dashed #334155;
+  }
+  .flow li::before {
+    content: counter(step); position: absolute; left: 0; top: 12px;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: #0ea5e9; color: #082f49; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .dot { color: var(--accent); }
+  footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 30px 0 10px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>FaceTrack — Rapport technique</h1>
+  <p>Détection faciale (masque + points du visage) &nbsp;·&nbsp; Détection main, comptage de doigts et suivi &nbsp;·&nbsp; Enregistrement vidéo</p>
+</header>
+
+<div class="wrap">
+
+  <!-- ============================ SOMMAIRE ============================ -->
+  <h2>Sommaire</h2>
+  <ol>
+    <li><a href="#apercu">Aperçu du projet</a></li>
+    <li><a href="#stack">Technologies utilisées et rôle de chacune</a></li>
+    <li><a href="#structure">Structure du projet (où est le code)</a></li>
+    <li><a href="#pipeline">Déroulement du programme (comment tout est appelé)</a></li>
+    <li><a href="#modules">Détail de chaque module : ce qu'il fait, où et comment il est appelé</a></li>
+    <li><a href="#cli">Options de lancement (ligne de commande)</a></li>
+    <li><a href="#config">Fichier de configuration config.yaml</a></li>
+    <li><a href="#dependances">Dépendances et installation</a></li>
+    <li><a href="#problemes">Problèmes rencontrés et corrections apportées</a></li>
+    <li><a href="#lancer">Comment lancer le projet</a></li>
+  </ol>
+
+  <!-- ============================ APERÇU ============================ -->
+  <h2 id="apercu">1. Aperçu du projet</h2>
+  <div class="card">
+    <p>FaceTrack est une application <strong>Python</strong> de vision par ordinateur qui utilise la webcam et traite les images en temps réel pour&nbsp;:</p>
+    <ul>
+      <li>Détecter le visage (MediaPipe <em>FaceMesh</em>) et y dessiner un <strong>masque coloré</strong> épousant la forme du visage, plus les <strong>points des traits</strong> (yeux, sourcils, nez, lèvres, contour des joues) en français.</li>
+      <li>Détecter jusqu'à deux mains (MediaPipe <em>Hands</em>), <strong>compter les doigts</strong> ouverts/fermés et <strong>suivre le poignet</strong> (vitesse, direction, zone de l'écran).</li>
+      <li><strong>Enregistrer la vidéo</strong> du résultat en vitesse normale dans le dossier <code>recordings/</code>.</li>
+    </ul>
+    <p><span class="tag">Python 3.12</span><span class="tag">MediaPipe 0.10.14</span><span class="tag">OpenCV</span><span class="tag">NumPy</span><span class="tag">PyYAML</span></p>
+  </div>
+
+  <!-- ============================ STACK ============================ -->
+  <h2 id="stack">2. Technologies utilisées et rôle de chacune</h2>
+  <table>
+    <tr><th>Technologie</th><th>Version</th><th>Où elle est utilisée</th><th>Ce qu'elle fait ici</th></tr>
+    <tr><td><strong>Python</strong></td><td>3.12.8 (env. <code>face\</code>)</td><td>Tout le projet</td><td>Langage principal : boucle temps réel, classes, modules.</td></tr>
+    <tr><td><strong>MediaPipe</strong></td><td>0.10.14 (forcé)</td><td><code>face_track/face/detector.py</code>, <code>face_track/hand/detector.py</code>, <code>effects.py</code></td><td>Moteur d'IA embarqué&nbsp;: <code>FaceMesh</code> (468 points visage) et <code>Hands</code> (21 points/main). Version <code>&lt;=0.10.x</code> obligatoire car l'API <code>mp.solutions</code> a été supprimée en 1.0.</td></tr>
+    <tr><td><strong>OpenCV</strong> (<code>opencv-python-headless</code>)</td><td>≥4.8</td><td>Partout : <code>video.py</code>, <code>drawing.py</code>, <code>mask.py</code>, <code>runner.py</code>, <code>effects.py</code></td><td>Lecture webcam (<code>VideoCapture</code>), enregistrement (<code>VideoWriter</code>), conversion de couleurs, affichage (<code>imshow</code>), dessin (<code>circle/ellipse/fillConvexPoly/findContours</code>...), masques (<code>convexHull/fillPoly/GaussianBlur</code>).</td></tr>
+    <tr><td><strong>NumPy</strong></td><td>≥1.24</td><td><code>tracker.py</code>, <code>finger_counter.py</code>, <code>drawing.py</code>, <code>effects.py</code></td><td>Calculs vectoriels : distance euclidienne (<code>hypot</code>), angles (<code>arctan2</code>), lissage des positions, fusion alpha des images.</td></tr>
+    <tr><td><strong>PyYAML</strong></td><td>≥6.0</td><td><code>face_track/config.py</code> + <code>config.yaml</code></td><td>Lecture de la configuration (seuils, tailles, couleurs, options) avec un <code>Config.get("a.b.c")</code>.</td></tr>
+    <tr><td><strong>Pillow (PIL)</strong></td><td>≥9 (dépendance)</td><td><code>face_track/effects.py</code> (désactivé)</td><td>Rendu des emojis (réaction au nombre de doigts) via la police <code>Segoe UI Emoji</code> — actuellement commenté.</td></tr>
+    <tr><td><strong>Bibliothèque standard</strong></td><td>—</td><td><code>runner.py</code></td><td><code>argparse</code> (CLI), <code>time.perf_counter()</code> (cadencement FPS), <code>datetime</code>/<code>pathlib</code> (nom des fichiers vidéo), <code>sys</code> (UTF-8).</td></tr>
+  </table>
+
+  <!-- ============================ STRUCTURE ============================ -->
+  <h2 id="structure">3. Structure du projet</h2>
+  <pre><code>FaceTrack/
+├── config.yaml                 # Configuration globale (YAML)
+├── requirements.txt            # Dépendances Python
+├── README.md                   # Mode d'emploi
+├── RAPPORT.html                # ← ce rapport
+├── face_track/                 # Package principal
+│   ├── __init__.py             # Ré-exporte les classes (FaceDetector, ...)
+│   ├── config.py               # Chargement YAML (Classe Config + load_config)
+│   ├── effects.py              # Effets ludiques (CONFESSIONGÉ/DÉSACTIVÉS)
+│   ├── pipeline/
+│   │   └── runner.py           # ★ Programme principal (point d'entrée)
+│   ├── face/
+│   │   ├── detector.py         # FaceMesh : détection + points visage
+│   │   └── mask.py             # Masque facial en forme de visage
+│   ├── hand/
+│   │   ├── detector.py         # Hands : détection + points main
+│   │   ├── finger_counter.py   # Comptage des doigts
+│   │   └── tracker.py          # Suivi poignet (vitesse, direction, zone)
+│   └── utils/
+│       ├── video.py            # Capture vidéo (webcam, fichier, RTSP)
+│       └── drawing.py          # Dessin des résultats (panneaux, landmarks)
+└── recordings/                 # Créé automatiquement au lancement
+    └── FaceTrack_AAAAMMJJ_HHMMSS.mp4   # Vidéos enregistrées</code></pre>
+  <p><strong>Point d'entrée</strong> : <code>face_track/pipeline/runner.py</code>, lancé par <code>python -m face_track.pipeline.runner</code>.</p>
+
+  <!-- ============================ PIPELINE ============================ -->
+  <h2 id="pipeline">4. Déroulement du programme</h2>
+  <div class="card">
+    <ol class="flow">
+      <li><strong>Analyse des arguments</strong> — <code>create_argument_parser()</code> (runner.py:73) lit les options <code>--source</code>, <code>--output</code>, etc.</li>
+      <li><strong>Chargement de la config</strong> — <code>load_config(args.config)</code> (runner.py:166) → <code>config.py</code> lit <code>config.yaml</code>.</li>
+      <li><strong>Ouverture de la source vidéo</strong> — <code>with VideoSource(...) as vs:</code> (runner.py:182) → <code>video.py</code> ouvre la webcam ou un fichier.</li>
+      <li><strong>Initialisation des détecteurs</strong> — <code>FaceDetector</code>, <code>FaceMask</code>, <code>HandDetector</code>, <code>FingerCounter</code> (runner.py:216-236).</li>
+      <li><strong>Calibration du FPS</strong> (webcam) — mesure les images réellement traitables pour que l'enregistrement soit à vitesse normale (runner.py:264-276).</li>
+      <li><strong>Boucle principale</strong> — pour chaque frame de <code>vs.frames()</code> (runner.py:257) :
+        <ol>
+          <li>Conversion BGR → RGB (<code>cv2.cvtColor</code>, runner.py:300) pour MediaPipe.</li>
+          <li>Détection du visage + masque + points des traits (étape 5).</li>
+          <li>Détection des mains + comptage de doigts + suivi (étape 5).</li>
+          <li>Dessin sur la frame, enregistrement vidéo, affichage (<code>imshow</code>).</li>
+        </ol>
+      </li>
+      <li><strong>Arrêt</strong> (touche <code>q</code>/Échap ou Ctrl+C) — libère la vidéo (<code>writer.release()</code>) et ferme MediaPipe (<code>close()</code>).</li>
+    </ol>
+  </div>
+
+  <!-- ============================ MODULES ============================ -->
+  <h2 id="modules">5. Détail de chaque module</h2>
+
+  <!-- runner -->
+  <div class="card">
+    <h3>5.1 <code>face_track/pipeline/runner.py</code> — Orchestrateur <span class="pill">point d'entrée</span></h3>
+    <p><strong>Rôle :</strong> coordonne tout le pipeline et l'affichage temps réel.</p>
+    <p><strong>Utilisé par :</strong> lancé directement par l'utilisateur :</p>
+    <pre><code>python -m face_track.pipeline.runner --source 0</code></pre>
+    <table>
+      <tr><th>Ce qu'il utilise</th><th>Comment (ligne)</th></tr>
+      <tr><td><code>create_argument_parser()</code></td><td>runner.py:73 — construit l'analyseur <code>argparse</code> avec toutes les options.</td></tr>
+      <tr><td><code>load_config()</code></td><td>runner.py:166 — charge <code>config.yaml</code> (depuis <code>config.py</code>).</td></tr>
+      <tr><td><code>VideoSource</code></td><td>runner.py:182 — ouvre la source via le gestionnaire de contexte <code>with ... as vs:</code>.</td></tr>
+      <tr><td><code>FaceDetector</code></td><td>runner.py:216 (création), :304 <code>detect()</code>, :305 <code>landmarks_to_pixels()</code>, :334 <code>draw_regions()</code>, :435 <code>close()</code>.</td></tr>
+      <tr><td><code>FaceMask</code></td><td>runner.py:222 (création), :314 <code>landmarks_to_mask()</code>, :318 <code>apply()</code>.</td></tr>
+      <tr><td><code>HandDetector</code></td><td>runner.py:228 (création), :341 <code>detect()</code>, :342 <code>hands_to_pixels()</code>, :343 <code>get_handedness()</code>, :435 <code>close()</code>.</td></tr>
+      <tr><td><code>FingerCounter</code></td><td>runner.py:233 (création), :365 <code>count_fingers()</code>.</td></tr>
+      <tr><td><code>_match_trackers()</code></td><td>runner.py:349 — réutilise ou crée les <code>HandTracker</code> (via <code>_make_tracker</code>, runner.py:118).</td></tr>
+      <tr><td><code>draw_hand_landmarks()</code> etc.</td><td>runner.py:380-396 — dessin des résultats (importés de <code>drawing.py</code>, runner.py:28).</td></tr>
+      <tr><td><code>cv2.VideoWriter</code></td><td>runner.py:289 — crée l'enregistreur MP4 (<code>mp4v</code>) ; <code>writer.write()</code> runner.py:417 ; <code>release()</code> runner.py:431.</td></tr>
+      <tr><td><code>time.perf_counter()</code></td><td>runner.py:264-284 — cadence la boucle à la vitesse d'une vidéo normale.</td></tr>
+      <tr><td><code>cv2.imshow / waitKey</code></td><td>runner.py:422-424 — affiche le résultat et gère la touche de sortie.</td></tr>
+    </table>
+  </div>
+
+  <!-- config -->
+  <div class="card">
+    <h3>5.2 <code>face_track/config.py</code> — Configuration</h3>
+    <p><strong>Rôle :</strong> lit <code>config.yaml</code> et expose un accès par points.</p>
+    <p><strong>Appelé par :</strong> <code>load_config()</code> est appelé dans runner.py:166. Les paramètres sont lus avec <code>cfg.get("section.clé", défaut)</code> partout dans <code>runner.py</code> (ex. runner.py:217 <code>cfg.get("face.max_num_faces", 1)</code>).</p>
+    <pre><code><span class="c"># config.py — méthode clé</span>
+def get(self, key, default=None):
+    keys = key.split(".")     <span class="c"># 'effects.confetti' → ['effects', 'confetti']</span>
+    val = self._data
+    for k in keys:
+        if isinstance(val, dict) and k in val:
+            val = val[k]
+        else:
+            return default
+    return val</code></pre>
+  </div>
+
+  <!-- face/detector -->
+  <div class="card">
+    <h3>5.3 <code>face_track/face/detector.py</code> — Détection du visage</h3>
+    <p><strong>Rôle :</strong> utilise <strong>MediaPipe FaceMesh</strong> pour trouver le visage et ses 468 points.</p>
+    <p><strong>Technologies utilisées :</strong> MediaPipe (<code>mp.solutions.face_mesh.FaceMesh</code>, constantes <code>FACEMESH_LEFT_EYE</code>, <code>FACEMESH_NOSE</code>, <code>FACEMESH_LIPS</code>, <code>FACEMESH_FACE_OVAL</code>...), OpenCV (<code>cv2.circle</code>, <code>cv2.line</code>), NumPy.</p>
+    <table>
+      <tr><th>Méthode</th><th>Appelée par</th><th>Rôle</th></tr>
+      <tr><td><code>detect(image_rgb)</code></td><td>runner.py:304</td><td>Envoie l'image RGB à FaceMesh.</td></tr>
+      <tr><td><code>landmarks_to_pixels()</code></td><td>runner.py:305</td><td>Convertit les coordonnées normalisées (0-1) en pixels.</td></tr>
+      <tr><td><code>draw_regions()</code></td><td>runner.py:334</td><td>Dessine les points formant les yeux (vert), sourcils (cyan), nez (orange), lèvres (rouge) et contour visage/joues (vert long), chacun avec sa couleur.</td></tr>
+      <tr><td><code>close()</code></td><td>runner.py:435</td><td>Libère le modèle MediaPipe.</td></tr>
+    </table>
+  </div>
+
+  <!-- face/mask -->
+  <div class="card">
+    <h3>5.4 <code>face_track/face/mask.py</code> — Masque facial</h3>
+    <p><strong>Rôle :</strong> crée un masque coloré (pastel) qui <strong>épouse la forme du visage</strong> (ovale de contour) et le suit en temps réel.</p>
+    <p><strong>Technologies :</strong> OpenCV (<code>cv2.convexHull</code>, <code>cv2.fillPoly</code>, <code>cv2.GaussianBlur</code>), NumPy (fusion alpha).</p>
+    <table>
+      <tr><th>Méthode</th><th>Appelée par</th><th>Rôle</th></tr>
+      <tr><td><code>landmarks_to_mask()</code></td><td>runner.py:314</td><td>Prend les points retenus (indices <code>FACE_MASK_REGION_INDICES</code>, l'ovale du visage) → masque binaire 0/255.</td></tr>
+      <tr><td><code>apply()</code></td><td>runner.py:318</td><td>Remplit les zones du masque avec la couleur (opacité + floutage des bords).</td></tr>
+    </table>
+    <p>Ensuite <code>runner.py:319-333</code> trace le contour vert de ce masque et écrit le label «&nbsp;Visage #N&nbsp;» au-dessus.</p>
+  </div>
+
+  <!-- hand/detector -->
+  <div class="card">
+    <h3>5.5 <code>face_track/hand/detector.py</code> — Détection des mains</h3>
+    <p><strong>Rôle :</strong> utilise <strong>MediaPipe Hands</strong> pour détecter 1 à 2 mains et leurs 21 points chacune.</p>
+    <p><strong>Technologies :</strong> MediaPipe (<code>mp.solutions.hands.Hands</code>), NumPy.</p>
+    <table>
+      <tr><th>Méthode</th><th>Appelée par</th><th>Rôle</th></tr>
+      <tr><td><code>detect(image_rgb)</code></td><td>runner.py:341</td><td>Envoie l'image à MediaPipe Hands.</td></tr>
+      <tr><td><code>hands_to_pixels()</code></td><td>runner.py:342</td><td>Points normalisés → pixels (liste par main).</td></tr>
+      <tr><td><code>get_handedness()</code></td><td>runner.py:343</td><td>Retourne «&nbsp;Right&nbsp;/&nbsp;Left&nbsp;» par main. <strong>Rendu compatible</strong> avec les différents formats de <code>multi_handedness</code> (corrigé pour la 0.10.14).</td></tr>
+      <tr><td><code>close()</code></td><td>runner.py:435</td><td>Libère le modèle.</td></tr>
+    </table>
+  </div>
+
+  <!-- finger_counter -->
+  <div class="card">
+    <h3>5.6 <code>face_track/hand/finger_counter.py</code> — Comptage des doigts</h3>
+    <p><strong>Rôle :</strong> détermine pour chaque doigt s'il est ouvert ou fermé à partir des 21 points.</p>
+    <p><strong>Technologies :</strong> NumPy (<code>np.hypot</code>, <code>np.degrees</code>, <code>np.arctan2</code>).</p>
+    <p><strong>Méthode clé :</strong> <code>count_fingers(landmarks)</code> — appelée par runner.py:365. Elle retourne <code>{"states": {...}, "count": n}</code>. Le pouce se juge à l'angle (<code>thumb_angle_deg</code>), les autres doigts à un ratio distance/paume (<code>open_ratio</code>).</p>
+  </div>
+
+  <!-- tracker -->
+  <div class="card">
+    <h3>5.7 <code>face_track/hand/tracker.py</code> — Suivi du poignet</h3>
+    <p><strong>Rôle :</strong> lisse la position du poignet et calcule vitesse, mouvement, direction (8 directions + arrêt) et zone de l'écran (9 zones), en français.</p>
+    <p><strong>Technologies :</strong> NumPy (historique de positions, <code>np.hypot</code>).</p>
+    <p><strong>Méthode appelée :</strong> <code>gesture_summary(image_shape)</code> — runner.py:393, affichée ensuite par <code>draw_tracker_info()</code>. La création passe par <code>_make_tracker()</code> (runner.py:118), appelé automatiquement par <code>_match_trackers()</code> (runner.py:349).</p>
+  </div>
+
+  <!-- video -->
+  <div class="card">
+    <h3>5.8 <code>face_track/utils/video.py</code> — Capture vidéo</h3>
+    <p><strong>Rôle :</strong> encapsule <code>cv2.VideoCapture</code> avec un gestionnaire de contexte, un générateur <code>frames()</code>, un redimensionnement et une limite de FPS.</p>
+    <p><strong>Technologies :</strong> OpenCV (<code>VideoCapture</code>, <code>resize</code>, <code>interpolation</code>).</p>
+    <table>
+      <tr><th>Méthode</th><th>Appelée par</th><th>Rôle</th></tr>
+      <tr><td><code>__enter__ / __exit__</code></td><td>runner.py:182 (contexte <code>with</code>)</td><td>Ouvre/ferme la caméra. Lève une <code>IOError</code> si la source ne s'ouvre pas.</td></tr>
+      <tr><td><code>frames()</code></td><td>runner.py:257 (boucle <code>for frame_bgr in vs.frames()</code>)</td><td>Génère les frames BGR, applique taille cible et limite FPS.</td></tr>
+      <tr><td><code>fps</code> (propriété)</td><td>runner.py:193</td><td>FPS natif de la source (pour les fichiers).</td></tr>
+    </table>
+  </div>
+
+  <!-- drawing -->
+  <div class="card">
+    <h3>5.9 <code>face_track/utils/drawing.py</code> — Dessin des résultats</h3>
+    <p><strong>Rôle :</strong> fonctions de dessin réutilisables, toutes en <strong>français</strong>.</p>
+    <p><strong>Technologies :</strong> OpenCV (<code>putText</code>, <code>circle</code>, <code>rectangle</code>, <code>line</code>), NumPy.</p>
+    <table>
+      <tr><th>Fonction</th><th>Appelée par</th><th>Affiche</th></tr>
+      <tr><td><code>draw_finger_count()</code></td><td>runner.py:386</td><td>«&nbsp;Doigts (Main X) : N&nbsp;»</td></tr>
+      <tr><td><code>draw_finger_state()</code></td><td>runner.py:390</td><td>«&nbsp;Pouce/Index/Majeur/Annulaire/Auriculaire : OUVERT/FERMÉ&nbsp;» (noms traduits via <code>FINGER_NAMES_FR</code>).</td></tr>
+      <tr><td><code>draw_hand_landmarks()</code></td><td>runner.py:381</td><td>Points des 21 landmarks + connexions.</td></tr>
+      <tr><td><code>draw_tracker_info()</code></td><td>runner.py:394</td><td>Direction, zone, vitesse (déjà en français).</td></tr>
+      <tr><td><code>stack_side_by_side()</code></td><td>runner.py:406 (option <code>--show-original</code>)</td><td>Place la vidéo brute à côté du résultat.</td></tr>
+    </table>
+  </div>
+
+  <!-- effects -->
+  <div class="card">
+    <h3>5.10 <code>face_track/effects.py</code> — Effets ludiques <span class="pill-off">DÉSACTIVÉS (commentés)</span></h3>
+    <p><strong>Rôle :</strong> confettis, masque arc-en-ciel, flammes aux doigts, déguisements (lunettes, couronne, moustache) et emoji de réaction. Créés puis <strong>désactivés car jugés trop enfantins</strong> : tout le code d'appel est en commentaire dans <code>runner.py</code> et les valeurs de <code>config.yaml</code> sont à <code>false</code>.</p>
+    <p><strong>Technologies :</strong> OpenCV, NumPy, MediaPipe (constantes des zones du visage), Pillow (rendu emoji via <code>Segoe UI Emoji</code>).</p>
+    <p><strong>Comment réactiver :</strong> dé-commenter l'import (runner.py:36-44) et les blocs <code># if use_...</code> (runner.py:240-250, 310-313, 335-338, 366-378, 399-402), puis remettre <code>confetti/costume/flames/rainbow/reactions: true</code> dans <code>config.yaml</code>.</p>
+  </div>
+
+  <!-- ============================ CLI ============================ -->
+  <h2 id="cli">6. Options de lancement</h2>
+  <div class="card">
+    <table>
+      <tr><th>Option</th><th>Défaut</th><th>Description / où</th></tr>
+      <tr><td><code>--source</code></td><td><code>0</code></td><td>Index webcam (0), chemin fichier ou <code>rtsp:// (runner.py:75)</code>. Les index numériques sont convertis en <code>int</code> (runner.py:168-170).</td></tr>
+      <tr><td><code>--config</code></td><td><code>config.yaml</code></td><td>Chemin d'un autre fichier YAML (runner.py:77).</td></tr>
+      <tr><td><code>--no-mask</code></td><td>masque actif</td><td>Masque facial désactivé (runner.py:79, testé runner.py:309).</td></tr>
+      <tr><td><code>--show-original</code></td><td>off</td><td>Affiche la vidéo brute à côté du résultat (runner.py:81, :405).</td></tr>
+      <tr><td><code>--width / --height</code></td><td>—</td><td>Redimensionnement cible (runner.py:83-86, :172-177).</td></tr>
+      <tr><td><code>--fps</code></td><td>—</td><td>Limite max de FPS (runner.py:87, :179).</td></tr>
+      <tr><td><code>--no-display</code></td><td>affichage actif</td><td>Traitement sans fenêtre (runner.py:89, :419).</td></tr>
+      <tr><td><code>--no-record</code></td><td><strong>enregistrement actif</strong></td><td>Désactive l'enregistrement (runner.py:91, :180).</td></tr>
+      <tr><td><code>--output</code></td><td><code>recordings/FaceTrack_AAAAMMJJ_HHMMSS.mp4</code></td><td>Fichier de sortie (runner.py:93, :204-210).</td></tr>
+      <tr><td><code>--record-fps</code></td><td>FPS source ou mesuré</td><td>FPS d'enregistrement forcé (runner.py:95, :189-195).</td></tr>
+    </table>
+  </div>
+
+  <!-- ============================ CONFIG ============================ -->
+  <h2 id="config">7. Fichier <code>config.yaml</code></h2>
+  <pre><code><span class="c"># Extrait des sections les plus utiles</span>
+video:
+  record: true          <span class="c"># enregistre au lancement</span>
+
+face:
+  max_num_faces: 1
+  min_detection_confidence: 0.5
+  mask:
+    color: [80, 160, 255]   <span class="c"># bleu pastel (BGR)</span>
+    opacity: 0.35           <span class="c"># 0 invisible → 1 opaque</span>
+    blur_ksize: 15          <span class="c"># adoucit les bords du masque</span>
+
+hand:
+  max_num_hands: 2
+  finger:
+    open_ratio: 0.55        <span class="c"># seuil d'ouverture des doigts</span>
+    thumb_angle_deg: 70.0   <span class="c"># seuil d'ouverture du pouce</span>
+  tracker:
+    smoothing_window: 5     <span class="c"># lissage de la position</span>
+    move_threshold: 5.0     <span class="c"># seuil « en mouvement »</span>
+
+effects:                  <span class="c"># tous désactivés (jugés trop enfantins)</span>
+  confetti: false
+  costume: false
+  flames: false
+  rainbow: false
+  reactions: false</code></pre>
+
+  <!-- ============================ DÉPENDANCES ============================ -->
+  <h2 id="dependances">8. Dépendances et installation</h2>
+  <div class="card">
+    <p><code>requirements.txt</code> :</p>
+    <pre><code>mediapipe&gt;=0.10.9    <span class="c"># IMPORTANT : rester en 0.10.14 (1.0.x ne marche pas)</span>
+opencv-python-headless&gt;=4.8
+numpy&gt;=1.24
+PyYAML&gt;=6.0</code></pre>
+    <p><strong>Installées dans l'environnement <code>face</code> :</strong> mediapipe <strong>0.10.14</strong> (régressée depuis la 1.0.1), protobuf, jax/jaxlib (dépendances mediapipe), numpy 2.x, opencv-contrib-python, Pillow (via matplotlib), PyYAML.</p>
+    <p><strong>Installation d'un environnement vierge :</strong></p>
+    <pre><code>cd FaceTrack
+python -m venv face
+face\Scripts\activate
+pip install -r requirements.txt
+pip install "mediapipe==0.10.14"</code></pre>
+  </div>
+
+  <!-- ============================ PROBLÈMES ============================ -->
+  <h2 id="problemes">9. Problèmes rencontrés et corrections</h2>
+  <table>
+    <tr><th>Symptôme</th><th>Cause</th><th>Correction apportée</th></tr>
+    <tr><td><code>module 'mediapipe' has no attribute 'solutions'</code></td><td>mediapipe 1.0.x a supprimé l'API <code>mp.solutions</code>.</td><td>Installer <code>mediapipe==0.10.14</code> dans le bon environnement (il y avait deux venvs : <code>face</code> et <code>.venv</code>).</td></tr>
+    <tr><td><code>Impossible d'ouvrir la source vidéo : 0</code></td><td><code>argparse --source</code> passait la chaîne <code>"0"</code> → <code>VideoCapture("0")</code> traite un nom de fichier.</td><td>Conversion à runner.py:168-170 : <code>if source.isdigit(): source = int(source)</code>.</td></tr>
+    <tr><td><code>AttributeError: '...' has no attribute 'category'</code> (main gauche/droite)</td><td>Format de <code>multi_handedness</code> modifié dans mediapipe 0.10.14.</td><td><code>_handedness_name()</code> dans <code>hand/detector.py</code> gère tous les formats (<code>category_name</code>, <code>label</code>, <code>category.*</code>).</td></tr>
+    <tr><td>Traceback <code>KeyboardInterrupt</code> en fermant la fenêtre</td><td>Ctrl+C non intercepté.</td><td><code>try/except KeyboardInterrupt</code> autour de <code>run()</code> (runner.py:439-449) avec fermeture propre (dont le writer vidéo).</td></tr>
+    <tr><td>«&nbsp;Masque&nbsp;» = simple rectangle bleu</td><td>La boîte englobante (<code>draw_face_bbox</code>) masquait le vrai masque coloré.</td><td>Utilisation de l'<strong>ovale du visage</strong> (<code>FACE_MASK_REGION_INDICES</code>) + contour vert du masque + suppression du rectangle bleu.</td></tr>
+    <tr><td>Affichage en anglais alors que demandé en français</td><td>Noms des doigts anglais (<code>thumb</code>...).</td><td><code>FINGER_NAMES_FR</code> dans <code>drawing.py</code> ; direction/zone déjà en français dans <code>tracker.py</code> ; fenêtre «&nbsp;FaceTrack — Visage + Mains&nbsp;».</td></tr>
+    <tr><td>Vidéos enregistrées trop rapides</td><td>L'en-tête vidéo indiquait le FPS annoncé par la caméra (souvent 30) alors que le traitement réel est plus lent.</td><td><strong>Calibration du FPS réel</strong> sur ~25 frames (webcam) ou FPS du fichier source, puis écriture à ce FPS (runner.py:189-195, 262-297) → durée normale.</td></tr>
+  </table>
+
+  <!-- ============================ LANCER ============================ -->
+  <h2 id="lancer">10. Comment lancer</h2>
+  <div class="card">
+    <pre><code>cd C:\Users\halder\Desktop\FaceTrack
+face\Scripts\activate          <span class="c"># active l'environnement (facultatif)</span>
+python -m face_track.pipeline.runner --source 0</code></pre>
+    <p>La vidéo s'enregistre automatiquement dans <code>recordings/</code> et une fenêtre s'ouvre. Pour quitter : touche <code>q</code>, <code>Échap</code> ou <code>Ctrl+C</code>.</p>
+    <p><strong>Variantes utiles :</strong></p>
+    <pre><code><span class="c"># Traiter une vidéo fichier + nom de sortie + forcer 10 fps</span>
+python -m face_track.pipeline.runner --source video.mp4 --output video_sortie.mp4 --record-fps 10
+
+<span class="c"># Sans enregistrement</span>
+python -m face_track.pipeline.runner --source 0 --no-record
+
+<span class="c"># Sans masque facial</span>
+python -m face_track.pipeline.runner --source 0 --no-mask
+
+<span class="c"># Sans fenêtre (traitement seulement)</span>
+python -m face_track.pipeline.runner --source 0 --no-display</code></pre>
+  </div>
+
+  <footer>
+    Rapport généré après toutes les mises à jour (détection, masque forme visage, points des traits en français,
+    enregistrement vidéo à vitesse normale, effets commentés). <span class="dot">•</span> FaceTrack
+  </footer>
+
+</div>
+</body>
+</html>
